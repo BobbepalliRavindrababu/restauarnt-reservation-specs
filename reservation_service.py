@@ -50,6 +50,13 @@ def utc_stamp():
     return datetime.now(timezone.utc).isoformat()
 
 
+def parse_party_size(value):
+    size = value.strip()
+    if not re.fullmatch(r"0*[1-6]", size):
+        raise ValueError("Enter a party size from 1 to 6.")
+    return int(size.lstrip("0"))
+
+
 def validate(form, now):
     name = form.get("customer_name", "").strip()
     if not name:
@@ -64,10 +71,8 @@ def validate(form, now):
         raise ValueError("The last start is 21:00.")
     if datetime.combine(day, time(hour, minute), LOCAL_ZONE) < now:
         raise ValueError("Choose a date and time in the future.")
-    size = form.get("party_size", "").strip()
-    if not re.fullmatch(r"0*[1-6]", size):
-        raise ValueError("Enter a party size from 1 to 6.")
-    return name, day.isoformat(), start, int(size.lstrip("0"))
+    size = parse_party_size(form.get("party_size", ""))
+    return name, day.isoformat(), start, size
 
 
 def book(path, form, source, clock=local_now):
@@ -90,25 +95,33 @@ def book(path, form, source, clock=local_now):
         return cursor.lastrowid, table["table_number"], day, format_time(start)
 
 
-def nearest_slot(path, unavailable, now):
-    day = date.fromisoformat(unavailable.day)
-    candidates = sorted(
-        range(660, 1261, 30),
-        key=lambda start: (abs(start - unavailable.start), -start),
-    )
+def available_starts(path, day, size, now):
+    date_string = day.isoformat()
+    starts = []
     with connect(path) as connection:
-        for start in candidates:
+        connection.execute("BEGIN")
+        for start in range(660, 1261, 30):
             start_at = datetime.combine(day, time(start // 60, start % 60), LOCAL_ZONE)
-            if start == unavailable.start or start_at < now:
+            if start_at < now:
                 continue
             table = connection.execute(
                 AVAILABLE_TABLE,
-                {"date": unavailable.day, "start": start, "end": start + 60,
-                 "party_size": unavailable.size},
+                {"date": date_string, "start": start, "end": start + 60, "party_size": size},
             ).fetchone()
             if table is not None:
-                return format_time(start)
-    return None
+                starts.append(start)
+    return starts
+
+
+def nearest_slot(path, unavailable, now):
+    day = date.fromisoformat(unavailable.day)
+    starts = available_starts(path, day, unavailable.size, now)
+    nearest = min(
+        (start for start in starts if start != unavailable.start),
+        key=lambda start: (abs(start - unavailable.start), -start),
+        default=None,
+    )
+    return format_time(nearest) if nearest is not None else None
 
 
 def daily_bookings(path, day):

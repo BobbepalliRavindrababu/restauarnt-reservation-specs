@@ -10,3 +10,4 @@ th, td { padding: .5rem; border-bottom: 1px solid #ccc; }
 .notice, .error { padding: .75rem; }
 .notice { background: #e1f1e5; }
 .error { background: #fbe6e6; }
+.daily-filter { align-items: flex-end; }

@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -138,6 +139,56 @@ class ReservationsTest(unittest.TestCase):
         response = self.book(start="21:00")
         self.assertEqual(response.status_code, 409)
         self.assertIn(b"No other start", response.data)
+
+    def test_customer_slots_filter_by_date_capacity_and_overlap(self):
+        for _ in range(2):
+            self.assertEqual(self.book().status_code, 303)
+
+        def slots(day, size):
+            response = self.client.get(
+                "/book", query_string={"reservation_date": day, "party_size": size},
+            )
+            self.assertEqual(response.status_code, 200)
+            return re.findall(rb'<option value="([0-9:]+)"', response.data)
+
+        six = slots(DAY, 6)
+        self.assertEqual(six, sorted(six))
+        self.assertEqual(six[:2], [b"11:00", b"13:00"])
+        self.assertTrue({b"11:30", b"12:00", b"12:30"}.isdisjoint(six))
+        self.assertIn(b"12:00", slots(DAY, 2))
+        self.assertIn(b"12:00", slots(OTHER_DAY, 6))
+        self.assertEqual(slots("2030-06-01", 6)[0], b"12:30")
+        self.assertEqual(self.client.post("/staff/reservations/1/cancel").status_code, 303)
+        self.assertIn(b"12:00", slots(DAY, 6))
+
+    def test_customer_slots_empty_and_invalid_search(self):
+        self.app.config["CLOCK"] = lambda: datetime(2030, 6, 2, 21, 15, tzinfo=LOCAL_ZONE)
+        response = self.client.get(f"/book?reservation_date={DAY}&party_size=6")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"No available times", response.data)
+        self.assertNotIn(b'name="start_time"', response.data)
+        response = self.client.get(f"/book?reservation_date={DAY}&party_size=7")
+        self.assertEqual(response.status_code, 400)
+
+    def test_staff_available_times_and_daily_bookings(self):
+        for _ in range(2):
+            self.assertEqual(self.book().status_code, 303)
+        page = self.client.get("/staff", query_string={
+            "date": DAY, "reservation_date": DAY, "party_size": 6,
+        })
+        self.assertEqual(page.status_code, 200)
+        slots = re.findall(rb'<option value="([0-9:]+)"', page.data)
+        self.assertEqual(slots[:2], [b"11:00", b"13:00"])
+        self.assertEqual(slots, sorted(slots))
+        self.assertNotIn(b"12:00", slots)
+        self.assertIn(b"Sample Guest", page.data)
+        self.assertLess(page.data.index(b"Available times"), page.data.index(b"Daily bookings"))
+
+        page = self.client.get("/staff", query_string={
+            "date": OTHER_DAY, "reservation_date": DAY, "party_size": 6,
+        })
+        self.assertIn(f"No bookings for {OTHER_DAY}".encode(), page.data)
+        self.assertIn(b'<option value="13:00"', page.data)
 
     def test_foreign_keys_and_status_constraints(self):
         with connect(self.path) as connection:

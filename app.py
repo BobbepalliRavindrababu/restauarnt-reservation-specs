@@ -23,12 +23,28 @@ def create_app(config=None):
     def today():
         return app.config["CLOCK"]().date().isoformat()
 
-    def dashboard(day, form=None, error=None, alternative=None):
+    def dashboard(day, form=None, error=None, alternative=None, status=200):
+        return render_booking("dashboard.html", form or {}, error, alternative, status, day)
+
+    def render_booking(template, form, error=None, alternative=None, status=200, day=None):
+        now = app.config["CLOCK"]()
+        slots = None
+        if form:
+            try:
+                booking_day = service.parse_date(form.get("reservation_date", ""))
+                size = service.parse_party_size(form.get("party_size", ""))
+                if booking_day < now.date():
+                    raise ValueError("Choose today or a future date.")
+            except ValueError as invalid:
+                error = error or str(invalid)
+                status = status if status != 200 else 400
+            else:
+                slots = service.available_starts(app.config["DATABASE"], booking_day, size, now)
+        bookings = service.daily_bookings(app.config["DATABASE"], day) if day else []
         return render_template(
-            "dashboard.html", day=day, today=today(), form=form or {},
-            error=error, alternative=alternative,
-            bookings=service.daily_bookings(app.config["DATABASE"], day),
-        )
+            template, today=now.date().isoformat(), form=form, day=day,
+            error=error, alternative=alternative, slots=slots, bookings=bookings,
+        ), status
 
     def submit(source):
         form = request.form
@@ -52,11 +68,8 @@ def create_app(config=None):
                     if slot else "No other start is available for this party on that date."
                 )
             if source == "PHONE":
-                return dashboard(selected_date, form, str(error), alternative), status
-            return render_template(
-                "booking.html", today=today(), form=form, error=str(error),
-                alternative=alternative,
-            ), status
+                return dashboard(selected_date, form, str(error), alternative, status)
+            return render_booking("booking.html", form, str(error), alternative, status)
         flash(f"Booking #{booking_id} confirmed for {day} at {start}. Table {table}.")
         if source == "PHONE":
             return redirect(url_for("staff", date=day), code=303)
@@ -75,15 +88,17 @@ def create_app(config=None):
     def customer_booking():
         if request.method == "POST":
             return submit("ONLINE")
-        return render_template("booking.html", today=today(), form={})
+        return render_booking("booking.html", request.args)
 
     @app.get("/staff")
     def staff():
         try:
             day = service.parse_date(request.args.get("date", today())).isoformat()
         except ValueError as error:
-            return dashboard(today(), error=str(error)), 400
-        return dashboard(day)
+            return dashboard(today(), error=str(error), status=400)
+        search = {key: request.args[key] for key in ("reservation_date", "party_size")
+                  if key in request.args}
+        return dashboard(day, search)
 
     @app.post("/staff/book")
     def staff_booking():

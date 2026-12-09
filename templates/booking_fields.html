@@ -1,17 +1,35 @@
-<div class="fields">
-  <label>Name <input name="customer_name" value="{{ form.get('customer_name', '') }}" required></label>
-  <label>Date <input type="date" name="reservation_date" min="{{ today }}"
-                    value="{{ form.get('reservation_date', day or today) }}" required></label>
-  <label>Start time
-    <select name="start_time" required>
-      <option value="">Choose a time</option>
-      {% for minute in range(660, 1261, 30) %}
-        {% set slot = minute | slot_time %}
-        <option value="{{ slot }}"{% if form.get('start_time') == slot %} selected{% endif %}>{{ slot }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label>Party size <input type="number" name="party_size" min="1" max="6"
-                           value="{{ form.get('party_size', '') }}" required></label>
-</div>
-<p>Reservations are 60 minutes. Times are in Asia/Kolkata.</p>
+<form method="get" action="{{ url_for(search_endpoint) }}">
+  {% if day %}<input type="hidden" name="date" value="{{ day }}">{% endif %}
+  <div class="fields">
+    <label>Date <input type="date" name="reservation_date" min="{{ today }}"
+                      value="{{ form.get('reservation_date', day or today) }}" required></label>
+    <label>Party size <input type="number" name="party_size" min="1" max="6"
+                             value="{{ form.get('party_size', '') }}" required></label>
+  </div>
+  <button>Show available times</button>
+</form>
+{% if slots %}
+<h2>Available times</h2>
+<p>{{ form.get('reservation_date') }} for {{ form.get('party_size') }} guests.
+   Reservations last 60 minutes. Times are in Asia/Kolkata.</p>
+<form method="post" action="{{ url_for(book_endpoint) }}">
+  {% if day %}<input type="hidden" name="selected_date" value="{{ day }}">{% endif %}
+  <input type="hidden" name="reservation_date" value="{{ form.get('reservation_date') }}">
+  <input type="hidden" name="party_size" value="{{ form.get('party_size') }}">
+  <div class="fields">
+    <label>Name <input name="customer_name" value="{{ form.get('customer_name', '') }}" required></label>
+    <label>Start time
+      <select name="start_time" required>
+        <option value="">Choose a time</option>
+        {% for minute in slots %}
+          {% set slot = minute | slot_time %}
+          <option value="{{ slot }}"{% if form.get('start_time') == slot %} selected{% endif %}>{{ slot }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <button>Book table</button>
+</form>
+{% elif slots is not none %}
+<p role="status">No available times for this party on the selected date.</p>
+{% endif %}

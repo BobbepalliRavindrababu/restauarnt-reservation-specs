@@ -4,12 +4,12 @@ Start the app with `& .\.venv\Scripts\python.exe -B app.py`. Use a future date w
 
 | Time | Action | Expected result |
 |---|---|---|
-| 0:00 | On `/staff`, select the future date and book Sample A for six at 12:00. | Confirmation assigns T09, and the daily list shows the PHONE booking. |
-| 0:45 | On `/book`, book Sample B for six at 12:00. Refresh the confirmation page. | T10 is assigned. The one-time confirmation disappears on refresh and a single ONLINE booking appears on the staff list. |
-| 1:30 | Request six seats at 12:00 again, then try 12:30. | Both requests conflict. For 12:00, the app suggests 13:00 because 11:00 is equally close. |
+| 0:00 | On `/staff`, choose a future date and party size six, click **Show available times**, then book Sample A at 12:00. | Confirmation assigns T09, and the daily list shows the PHONE booking. |
+| 0:45 | On `/book`, choose the date and party size six, click **Show available times**, then book Sample B at 12:00. Refresh the confirmation page. | T10 is assigned. The one-time confirmation disappears on refresh and a single ONLINE booking appears on the staff list. |
+| 1:30 | Search again for six seats on both the customer and staff pages. | Both lists skip 12:00 and overlapping starts. The staff daily list remains visible below the picker. |
 | 2:15 | Cancel Sample A on the staff dashboard and book Sample C for six at 12:00. | Sample A remains visible as CANCELLED. Sample C gets T09. |
 | 3:00 | View another date, then switch back. Restart the server and reopen the original date. | The other date has an empty list. The original date still contains the three records, including the cancellation. |
-| 4:00 | Review the allocation query and run the test suite. | Nine tests pass, including the race for the final six-seat table. |
+| 4:00 | Review the allocation query and run the test suite. | Twelve tests pass, including the race for the final six-seat table. |
 
 ## Data flow and code review
 
