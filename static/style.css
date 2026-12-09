@@ -1,0 +1,12 @@
+body { font: 1rem/1.5 system-ui, sans-serif; margin: 0; color: #222; background: #fafafa; }
+main { max-width: 65rem; margin: auto; padding: 1.25rem; }
+.fields { display: flex; flex-wrap: wrap; gap: 1rem; }
+label { display: inline-flex; flex-direction: column; gap: .25rem; }
+input, select, button { font: inherit; padding: .35rem .5rem; }
+button { cursor: pointer; }
+.table-scroll { overflow-x: auto; margin-top: 1rem; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+th, td { padding: .5rem; border-bottom: 1px solid #ccc; }
+.notice, .error { padding: .75rem; }
+.notice { background: #e1f1e5; }
+.error { background: #fbe6e6; }

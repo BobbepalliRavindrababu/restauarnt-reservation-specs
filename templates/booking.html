@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Book a table{% endblock %}
+{% block content %}
+<h1>Book a table</h1>
+<form method="post" action="{{ url_for('customer_booking') }}">
+  {% include "booking_fields.html" %}
+  <button>Book table</button>
+</form>
+{% endblock %}

@@ -1,0 +1,17 @@
+<div class="fields">
+  <label>Name <input name="customer_name" value="{{ form.get('customer_name', '') }}" required></label>
+  <label>Date <input type="date" name="reservation_date" min="{{ today }}"
+                    value="{{ form.get('reservation_date', day or today) }}" required></label>
+  <label>Start time
+    <select name="start_time" required>
+      <option value="">Choose a time</option>
+      {% for minute in range(660, 1261, 30) %}
+        {% set slot = minute | slot_time %}
+        <option value="{{ slot }}"{% if form.get('start_time') == slot %} selected{% endif %}>{{ slot }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Party size <input type="number" name="party_size" min="1" max="6"
+                           value="{{ form.get('party_size', '') }}" required></label>
+</div>
+<p>Reservations are 60 minutes. Times are in Asia/Kolkata.</p>

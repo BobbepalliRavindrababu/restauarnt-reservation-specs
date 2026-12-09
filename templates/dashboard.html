@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Staff reservations{% endblock %}
+{% block content %}
+<h1>Staff reservations</h1>
+<p>Local demo only. Staff access is unauthenticated.</p>
+<h2>Phone booking</h2>
+<form method="post" action="{{ url_for('staff_booking') }}">
+  <input type="hidden" name="selected_date" value="{{ day }}">
+  {% include "booking_fields.html" %}
+  <button>Book table</button>
+</form>
+<h2>Daily bookings</h2>
+<form method="get" action="{{ url_for('staff') }}">
+  <label>View date <input type="date" name="date" value="{{ day }}" required></label>
+  <button>View bookings</button>
+</form>
+{% if bookings %}
+<div class="table-scroll">
+  <table>
+    <thead><tr><th>Time</th><th>Name</th><th>Table</th><th>Party</th><th>Source</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for booking in bookings %}
+      <tr>
+        <td>{{ booking.start_minute | slot_time }} to {{ booking.end_minute | slot_time }}</td>
+        <td>{{ booking.customer_name }}</td>
+        <td>{{ booking.table_number }}</td>
+        <td>{{ booking.party_size }}</td>
+        <td>{{ booking.booking_source }}</td>
+        <td>{{ booking.status }}</td>
+        <td>
+          {% if booking.status == 'CONFIRMED' %}
+          <form method="post" action="{{ url_for('staff_cancel', reservation_id=booking.id) }}"
+                onsubmit="return confirm('Cancel booking #{{ booking.id }}?')">
+            <input type="hidden" name="selected_date" value="{{ day }}">
+            <button aria-label="Cancel booking {{ booking.id }}">Cancel</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p>No bookings for {{ day }}.</p>
+{% endif %}
+{% endblock %}
